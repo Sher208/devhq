@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { Bot, Context } from "grammy";
 import type { GitHubBacklog } from "../github/backlog.js";
 import type { GitHubRepositories } from "../github/repositories.js";
-import type { IssueCreationService } from "../github/create-issue.js";
+import { DependencySyncError, type IssueCreationService } from "../github/create-issue.js";
 import type { Priority } from "../github/project-fields.js";
 
 function requestId(ctx: Context, operation: string): string {
@@ -42,6 +42,22 @@ export function registerBacklogCommands(bot: Bot, repositories: GitHubRepositori
       if (chunk) await ctx.reply(chunk);
     } catch { await ctx.reply("Backlog unavailable. Use /backlog SPACE_ID REPOSITORY_ID [PAGE]."); }
   });
+  bot.command("details", async ctx => {
+    try {
+      const [space, repo, issue, ...extra] = String(ctx.match).trim().split(/\s+/);
+      if (!space || !repo || !issue || extra.length || !/^[1-9][0-9]*$/.test(issue)) throw new Error("Invalid arguments");
+      const values = await backlog.metadata(space, repo, actor(ctx), Number(issue));
+      await ctx.reply(values ? Object.entries(values).map(([key, value]) => `${key}: ${value === null ? "not set" : clean(String(value))}`).join("\n") : "Issue is not in the configured Project.");
+    } catch { await ctx.reply("Issue details unavailable. Use /details SPACE_ID REPOSITORY_ID ISSUE_NUMBER."); }
+  });
+  bot.command("issue_status", async ctx => {
+    try {
+      const [space, repo, issue, ...extra] = String(ctx.match).trim().split(/\s+/);
+      if (!space || !repo || !issue || extra.length || !/^[1-9][0-9]*$/.test(issue)) throw new Error("Invalid arguments");
+      const result = await backlog.status(space, repo, actor(ctx), Number(issue));
+      await ctx.reply(result.githubStatus ? `GitHub status: ${clean(result.githubStatus)}${result.status ? `\nDevHQ status: ${result.status}` : "\nThis status has no DevHQ mapping."}` : "No GitHub Project status is set.");
+    } catch { await ctx.reply("Issue status unavailable. Use /issue_status SPACE_ID REPOSITORY_ID ISSUE_NUMBER."); }
+  });
   bot.command("dependencies", async ctx => {
     try {
       const [space, repo, issue, pageText, ...extra] = String(ctx.match).trim().split(/\s+/);
@@ -60,21 +76,23 @@ export function registerBacklogCommands(bot: Bot, repositories: GitHubRepositori
     } catch { await ctx.reply("Dependencies unavailable. Use /dependencies SPACE_ID REPOSITORY_ID ISSUE_NUMBER [PAGE]."); }
   });
   bot.command("priority", async ctx => {
+    const id = requestId(ctx, "priority");
     try {
       const [space, repo, issue, priority, ...extra] = String(ctx.match).trim().split(/\s+/);
       if (!space || !repo || !issue || extra.length || !/^[1-9][0-9]*$/.test(issue)) throw new Error("Invalid arguments");
       const number = Number(issue);
       if (priority) {
         if (!["P0", "P1", "P2", "P3"].includes(priority)) throw new Error("Invalid priority");
-        await backlog.setPriority(requestId(ctx, "priority"), space, repo, actor(ctx), number, priority as Priority);
+        await backlog.setPriority(id, space, repo, actor(ctx), number, priority as Priority);
         await ctx.reply(`Priority for #${number}: ${priority}.`);
       } else {
         const current = await backlog.priority(space, repo, actor(ctx), number);
         await ctx.reply(`Priority for #${number}: ${current ?? "not set"}.`);
       }
-    } catch { await ctx.reply("Priority unavailable or change requires reconciliation. Use /priority SPACE_ID REPOSITORY_ID ISSUE_NUMBER [P0|P1|P2|P3]."); }
+    } catch { await ctx.reply(`Priority unavailable or change requires reconciliation. Request: ${id}. Use /priority SPACE_ID REPOSITORY_ID ISSUE_NUMBER [P0|P1|P2|P3].`); }
   });
   bot.command("task", async ctx => {
+    const id = requestId(ctx, "create");
     try {
       const lines = String(ctx.match).split("\n");
       const [space, repo, ...extra] = (lines.shift() ?? "").trim().split(/\s+/);
@@ -82,8 +100,11 @@ export function registerBacklogCommands(bot: Bot, repositories: GitHubRepositori
       const [title, problem, requirements, constraints, dependencies, acceptance, tests] = lines.map(line => line.trim());
       if ([title, problem, requirements, constraints, dependencies, acceptance, tests].some(value => value === undefined)) throw new Error("Invalid draft");
       const draft = { title: title!, problem: problem!, requirements: requirements!, constraints: constraints!, dependencies: dependencies!, acceptance: acceptance!, tests: tests! };
-      const issue = await creation.create(requestId(ctx, "create"), space, repo, actor(ctx), draft);
-      await ctx.reply(`Created #${issue.number}: ${issue.url}\nSet priority with /priority ${space} ${repo} ${issue.number} P1`);
-    } catch { await ctx.reply("Task unavailable or creation requires reconciliation. Send /task SPACE_ID REPOSITORY_ID followed by seven lines: title, problem, requirements, constraints, dependencies (#numbers or blank), acceptance, tests."); }
+      const issue = await creation.create(id, space, repo, actor(ctx), draft);
+      await ctx.reply(`Created #${issue.number}: ${issue.url}\nSet priority with /priority ${space} ${repo} ${issue.number} P1${draft.dependencies ? "\nNative dependencies were linked." : ""}`);
+    } catch (error) {
+      if (error instanceof DependencySyncError) await ctx.reply(`Issue created: ${error.issue.url}\nNative dependency sync requires reconciliation. Request: ${id}.`);
+      else await ctx.reply(`Task unavailable or creation requires reconciliation. Request: ${id}. Send /task SPACE_ID REPOSITORY_ID followed by seven lines: title, problem, requirements, constraints, dependencies (#numbers or blank), acceptance, tests.`);
+    }
   });
 }

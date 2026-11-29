@@ -48,6 +48,22 @@ export class GitHubBacklog {
     const item = await this.items.find(fields.projectId, issue);
     return item ? this.items.readPriority(item, fields) : null;
   }
+  async metadata(spaceId: string, repositoryId: string, actorId: string, number: number): Promise<Record<string, string | number | null> | null> {
+    const target = await this.target(spaceId, repositoryId, actorId);
+    const fields = await this.fields.read(target.project_owner, target.project_number);
+    const issue = await this.items.issueId(target.owner, target.name, number);
+    const item = await this.items.find(fields.projectId, issue);
+    return item ? this.items.readMetadata(item, fields.projectId) : null;
+  }
+  async status(spaceId: string, repositoryId: string, actorId: string, number: number): Promise<{ githubStatus: string | null; status: string | null }> {
+    const target = await this.target(spaceId, repositoryId, actorId);
+    const fields = await this.fields.read(target.project_owner, target.project_number);
+    const issue = await this.items.issueId(target.owner, target.name, number);
+    const item = await this.items.find(fields.projectId, issue);
+    const githubStatus = item ? await this.items.readStatus(item, fields.projectId) : null;
+    const mappings: Record<string, string> = { "Todo": "Backlog", "Ready": "Ready", "Awaiting assignment approval": "Awaiting assignment approval", "Planning": "Planning", "Awaiting plan approval": "Awaiting plan approval", "In Progress": "In progress", "Awaiting agent input": "Awaiting agent input", "In review": "In review", "Blocked": "Blocked", "Done": "Done" };
+    return { githubStatus, status: githubStatus && Object.hasOwn(mappings, githubStatus) ? mappings[githubStatus]! : null };
+  }
   async setPriority(id: string, spaceId: string, repositoryId: string, actorId: string, number: number, priority: Priority): Promise<void> {
     if (!Number.isSafeInteger(number) || number < 1 || !["P0", "P1", "P2", "P3"].includes(priority)) throw new Error("Invalid priority request");
     const target = await this.target(spaceId, repositoryId, actorId);

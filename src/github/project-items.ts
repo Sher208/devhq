@@ -64,6 +64,34 @@ export class GitHubProjectItems {
     });
     if (identifier(object(object(result.updateProjectV2ItemFieldValue).projectV2Item).id) !== itemId) throw new Error("Unexpected GitHub Project item");
   }
+  async readMetadata(itemId: string, projectId: string): Promise<Record<string, string | number | null>> {
+    const result = await this.graphql(`query($item:ID!){node(id:$item){... on ProjectV2Item{id project{id}
+      category:fieldValueByName(name:"Category"){... on ProjectV2ItemFieldTextValue{text}}
+      complexity:fieldValueByName(name:"Complexity"){... on ProjectV2ItemFieldTextValue{text}}
+      agent:fieldValueByName(name:"Agent preference"){... on ProjectV2ItemFieldTextValue{text}}
+      mode:fieldValueByName(name:"Execution mode"){... on ProjectV2ItemFieldTextValue{text}}
+      ordering:fieldValueByName(name:"Backlog order"){... on ProjectV2ItemFieldNumberValue{number}}
+    }}}`, { item: identifier(itemId) });
+    const item = object(result.node);
+    if (identifier(item.id) !== itemId || identifier(object(item.project).id) !== identifier(projectId)) throw new Error("Unexpected GitHub Project item");
+    const metadata: Record<string, string | number | null> = {};
+    for (const key of ["category", "complexity", "agent", "mode", "ordering"]) {
+      if (item[key] === null) { metadata[key] = null; continue; }
+      const value = object(item[key])[key === "ordering" ? "number" : "text"];
+      if (key === "ordering" ? typeof value !== "number" || !Number.isFinite(value) : typeof value !== "string" || value.length > 1000) throw new Error("Invalid Project metadata");
+      metadata[key] = value as string | number;
+    }
+    return metadata;
+  }
+  async readStatus(itemId: string, projectId: string): Promise<string | null> {
+    const result = await this.graphql(`query($item:ID!){node(id:$item){... on ProjectV2Item{id project{id} fieldValueByName(name:"Status"){... on ProjectV2ItemFieldSingleSelectValue{name}}}}}`, { item: identifier(itemId) });
+    const item = object(result.node);
+    if (identifier(item.id) !== itemId || identifier(object(item.project).id) !== identifier(projectId)) throw new Error("Unexpected GitHub Project item");
+    if (item.fieldValueByName === null) return null;
+    const name = object(item.fieldValueByName).name;
+    if (typeof name !== "string" || !name.trim() || name.length > 200 || /[\x00-\x1f]/.test(name)) throw new Error("Invalid status");
+    return name;
+  }
   async readPriority(itemId: string, fields: ProjectFields): Promise<Priority | null> {
     const result = await this.graphql(`query($item:ID!){node(id:$item){... on ProjectV2Item{id project{id} fieldValueByName(name:"Priority"){... on ProjectV2ItemFieldSingleSelectValue{optionId}}}}}`, { item: identifier(itemId) });
     const item = object(result.node);

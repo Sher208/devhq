@@ -24,3 +24,10 @@ test("rejects invalid input, untrusted issue URLs and API failures", async () =>
   const failure = new GitHubIssues("secret", async () => response({ message: "secret" }, { status: 403 }));
   await assert.rejects(failure.list("acme", "repo"), (err: Error) => err.message === "GitHub issue listing failed (403)");
 });
+
+test("native dependency listing accepts cross-repository issue links and rejects pull requests", async () => {
+  const client = new GitHubIssues("token", async () => new Response(JSON.stringify([{ number: 2, title: "Blocker", state: "open", html_url: "https://github.com/Other/Repo/issues/2" }]), { status: 200 }));
+  assert.equal((await client.dependencies("Owner", "Repo", 1)).issues[0]?.url, "https://github.com/Other/Repo/issues/2");
+  const invalid = new GitHubIssues("token", async () => new Response(JSON.stringify([{ number: 2, title: "PR", state: "open", html_url: "https://github.com/Other/Repo/issues/2", pull_request: {} }]), { status: 200 }));
+  await assert.rejects(invalid.dependencies("Owner", "Repo", 1));
+});

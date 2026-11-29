@@ -26,3 +26,13 @@ test("project operations reject mismatched items and GraphQL failures", async ()
   await assert.rejects(failure.add("project", "issue"));
   await assert.rejects(failure.setPriority(fields, "item", "P5" as "P1"));
 });
+test("status lookup binds the item to its Project", async () => {
+  const client = new GitHubProjectItems("token", async () => new Response(JSON.stringify({ data: { node: { id: "item", project: { id: "project" }, fieldValueByName: { name: "Ready" } } } }), { status: 200 }));
+  assert.equal(await client.readStatus("item", "project"), "Ready");
+  await assert.rejects(client.readStatus("item", "other"));
+});
+test("Project metadata is returned only for the configured Project", async () => {
+  const client = new GitHubProjectItems("token", async () => new Response(JSON.stringify({ data: { node: { id: "item", project: { id: "project" }, category: { text: "Bug" }, complexity: null, agent: null, mode: null, ordering: { number: 3 } } } }), { status: 200 }));
+  assert.deepEqual(await client.readMetadata("item", "project"), { category: "Bug", complexity: null, agent: null, mode: null, ordering: 3 });
+  await assert.rejects(client.readMetadata("item", "other"));
+});

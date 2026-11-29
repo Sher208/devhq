@@ -37,7 +37,7 @@ export class GitHubIssues {
           typeof item.title !== "string" || typeof item.html_url !== "string" ||
           (item.state !== "open" && item.state !== "closed")) throw new Error("Invalid GitHub issue response");
       const issueUrl = new URL(item.html_url);
-      if (issueUrl.protocol !== "https:" || issueUrl.hostname !== "github.com" ||
+      if (issueUrl.protocol !== "https:" || issueUrl.hostname !== "github.com" || issueUrl.username || issueUrl.password || issueUrl.port || issueUrl.search || issueUrl.hash ||
           issueUrl.pathname.toLowerCase() !== `/${owner}/${repo}/issues/${item.number}`.toLowerCase()) {
         throw new Error("Invalid GitHub issue URL");
       }

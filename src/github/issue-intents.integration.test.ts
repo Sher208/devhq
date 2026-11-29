@@ -46,5 +46,33 @@ test("issue intent claims are single-winner and uncertain creates require eviden
     await assert.rejects(failing.create(failureId, space, repo, "alice", draft), /reconciliation/);
     await assert.rejects(failing.create(failureId, space, repo, "alice", draft), /reconciliation/);
     assert.equal((await intents.prepare(failureId, space, repo, "alice", draft)).state, "uncertain");
+    const depId = randomUUID();
+    let postCount = 0;
+    const withDependencies = new IssueCreationService(intents, new GitHubIssueCreator("token", async (url, init) => {
+      if (String(url).endsWith("/issues/3")) return new Response(JSON.stringify({ id: 900, number: 3, html_url: "https://github.com/Owner/Repo/issues/3" }), { status: 200 });
+      if (String(url).endsWith("/dependencies/blocked_by")) { postCount++; return new Response(JSON.stringify({ number: 5, html_url: "https://github.com/Owner/Repo/issues/5" }), { status: 201 }); }
+      if (init?.method === "POST") return new Response(JSON.stringify({ number: 5, html_url: "https://github.com/Owner/Repo/issues/5" }), { status: 201 });
+      throw new Error("Unexpected request");
+    }));
+    const dependentDraft = { ...draft, dependencies: "#3" };
+    assert.equal((await withDependencies.create(depId, space, repo, "alice", dependentDraft)).number, 5);
+    assert.equal((await withDependencies.create(depId, space, repo, "alice", dependentDraft)).number, 5);
+    assert.equal(postCount, 1);
+    const partialId = randomUUID();
+    let attempts = 0;
+    const partial = new IssueCreationService(intents, new GitHubIssueCreator("token", async (url, init) => {
+      if (String(url).endsWith("/issues/3")) return new Response(JSON.stringify({ id: 900, number: 3, html_url: "https://github.com/Owner/Repo/issues/3" }), { status: 200 });
+      if (String(url).endsWith("/dependencies/blocked_by")) { attempts++; throw new Error("lost response"); }
+      if (init?.method === "POST") return new Response(JSON.stringify({ number: 6, html_url: "https://github.com/Owner/Repo/issues/6" }), { status: 201 });
+      throw new Error("Unexpected request");
+    }));
+    await assert.rejects(partial.create(partialId, space, repo, "alice", dependentDraft), /dependency sync/);
+    await assert.rejects(partial.create(partialId, space, repo, "alice", dependentDraft), /dependency sync/);
+    assert.equal(attempts, 1);
+    await intents.reconcileDependency(partialId, 3, "verified in GitHub", "operator");
+    assert.equal((await partial.create(partialId, space, repo, "alice", dependentDraft)).number, 6);
+    assert.equal(attempts, 1);
+
+
   } finally { await pool.end(); await admin.query(`DROP SCHEMA ${schema} CASCADE`); await admin.end(); }
 });

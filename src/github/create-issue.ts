@@ -10,10 +10,10 @@ export class GitHubIssueCreator {
     if (!token || /[\r\n]/.test(token)) throw new Error("Invalid GitHub credential");
   }
 
-  async create(owner: string, repo: string, id: string, draft: IssueDraft): Promise<CreatedIssue> {
+  async resolveDependencies(owner: string, repo: string, draft: IssueDraft): Promise<Array<{ number: number; id: number }>> {
     validateRepository(owner, repo);
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) throw new Error("Invalid intent ID");
-    const formatted = formatIssueDraft(draft);
+    formatIssueDraft(draft);
+    const dependencies: Array<{ number: number; id: number }> = [];
     const dependencyText = draft.dependencies.trim();
     if (dependencyText) {
       const parts = dependencyText.split(/[,\s]+/);
@@ -29,9 +29,33 @@ export class GitHubIssueCreator {
         if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid dependency");
         const issue = value as Record<string, unknown>;
         if (issue.number !== number || "pull_request" in issue || typeof issue.html_url !== "string" ||
-            issue.html_url.toLowerCase() !== `https://github.com/${owner}/${repo}/issues/${number}`.toLowerCase()) throw new Error("Invalid dependency");
+            issue.html_url.toLowerCase() !== `https://github.com/${owner}/${repo}/issues/${number}`.toLowerCase() || !Number.isSafeInteger(issue.id) || (issue.id as number) < 1) throw new Error("Invalid dependency");
+        dependencies.push({ number, id: issue.id as number });
       }
     }
+    return dependencies;
+  }
+
+  async addDependency(owner: string, repo: string, issueNumber: number, dependency: { number: number; id: number }): Promise<void> {
+    validateRepository(owner, repo);
+    if (!Number.isSafeInteger(issueNumber) || issueNumber < 1 || !Number.isSafeInteger(dependency.id) || dependency.id < 1) throw new Error("Invalid dependency");
+    const response = await this.request(`https://api.github.com/repos/${owner}/${repo}/issues/${issueNumber}/dependencies/blocked_by`, {
+      method: "POST", redirect: "error", headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${this.token}`,
+        "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "DevHQ", "Content-Type": "application/json" },
+      body: JSON.stringify({ issue_id: dependency.id }),
+    });
+    if (response.status !== 201) throw new Error("Dependency outcome uncertain");
+    const data: unknown = await response.json();
+    if (!data || typeof data !== "object" || (data as Record<string, unknown>).number !== issueNumber ||
+      typeof (data as Record<string, unknown>).html_url !== "string" ||
+      ((data as Record<string, unknown>).html_url as string).toLowerCase() !== `https://github.com/${owner}/${repo}/issues/${issueNumber}`.toLowerCase()) throw new Error("Invalid dependency response");
+  }
+
+  async create(owner: string, repo: string, id: string, draft: IssueDraft): Promise<CreatedIssue> {
+    validateRepository(owner, repo);
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) throw new Error("Invalid intent ID");
+    const formatted = formatIssueDraft(draft);
+    await this.resolveDependencies(owner, repo, draft);
     const response = await this.request(`https://api.github.com/repos/${owner}/${repo}/issues`, {
       method: "POST", redirect: "error", headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${this.token}`,
         "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "DevHQ", "Content-Type": "application/json" },
@@ -49,22 +73,42 @@ export class GitHubIssueCreator {
   }
 }
 
+export class DependencySyncError extends Error {
+  constructor(readonly issue: CreatedIssue) { super("Issue created, but dependency sync requires reconciliation"); }
+}
+
 /** Caller authenticates the actor; database membership and request identity are checked again. */
 export class IssueCreationService {
   constructor(private readonly intents: IssueIntents, private readonly github: GitHubIssueCreator) {}
   async create(id: string, spaceId: string, repositoryId: string, actorId: string, draft: IssueDraft): Promise<CreatedIssue> {
     const intent = await this.intents.prepare(id, spaceId, repositoryId, actorId, draft);
-    if (intent.state === "created" && intent.issue_number && intent.issue_url) return { number: intent.issue_number, url: intent.issue_url };
-    const target = await this.intents.claimForCreate(id, spaceId, repositoryId, actorId, draft);
-    if (!target) throw new Error("Issue create already claimed or requires reconciliation");
-    try {
-      const issue = await this.github.create(target.owner, target.name, id, draft);
-      await this.intents.recordCreated(id, issue.number, issue.url, actorId);
-      return issue;
-    } catch {
-      // A database failure can occur after GitHub accepted the request. Never retry it.
-      await this.intents.markUncertain(id).catch(() => undefined);
-      throw new Error("Issue create outcome requires reconciliation");
+    const target = await this.intents.target(spaceId, repositoryId, actorId);
+    const dependencies = await this.github.resolveDependencies(target.owner, target.name, draft);
+    let issue: CreatedIssue;
+    if (intent.state === "created" && intent.issue_number && intent.issue_url) issue = { number: intent.issue_number, url: intent.issue_url };
+    else {
+      const claimed = await this.intents.claimForCreate(id, spaceId, repositoryId, actorId, draft);
+      if (!claimed) throw new Error("Issue create already claimed or requires reconciliation");
+      try {
+        issue = await this.github.create(claimed.owner, claimed.name, id, draft);
+        await this.intents.recordCreated(id, issue.number, issue.url, actorId);
+      } catch {
+        await this.intents.markUncertain(id).catch(() => undefined);
+        throw new Error("Issue create outcome requires reconciliation");
+      }
     }
+    for (const dependency of dependencies) {
+      const claim = await this.intents.claimDependency(id, dependency.number, dependency.id);
+      if (claim === "applied") continue;
+      if (claim !== "claimed") throw new DependencySyncError(issue);
+      try {
+        await this.github.addDependency(target.owner, target.name, issue.number, dependency);
+        await this.intents.finishDependency(id, dependency.number, "applied");
+      } catch {
+        await this.intents.finishDependency(id, dependency.number, "uncertain").catch(() => undefined);
+        throw new DependencySyncError(issue);
+      }
+    }
+    return issue;
   }
 }
