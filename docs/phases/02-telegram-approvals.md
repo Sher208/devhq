@@ -36,7 +36,7 @@ Follow [the phase security controls](../security.md#runtime-approvals) and the m
 
 ## Implementation tasks
 
-- [ ] 02.1 Select bot SDK and implement allowlisted long polling
+- [x] 02.1 Select bot SDK and implement allowlisted long polling
 - [ ] 02.2 Integrate genuine Codex requests and decision delivery
 - [ ] 02.3 Add clarification routing and replay/expiry checks
 - [ ] 02.4 Repeat the controlled approval flow with a second ARM64-supported provider
@@ -71,4 +71,6 @@ SDK selection, second provider, native hooks/App Server compatibility and reliab
 
 ## Implementation status
 
-Planning opened 2026-11-29 at the owner's request. Tasks 02.1–02.4 remain open. Phase 1 is complete: Herdr and a native app-server shared a Codex thread, and a real permission request was seen and canceled manually. Telegram approval delivery is still gated because the independent native observer did not receive the request event shown in the TUI. The owner currently uses Codex only; the second-provider milestone remains in the roadmap pending a later decision or controlled Phase 2 test. See [progress](../progress.md) for the live gate.
+Task 02.1 has a grammY 1.48.0 TypeScript prototype with outbound long polling, strict private user and chat allowlists, and an exclusive local consumer lock. Only `/start` and `/status` are active; callback queries receive an unavailable response. Local policy tests and type checking pass. The owner created `@trash_devhq_bot`, verified the numeric allowlist IDs without sharing the token, ran the consumer on the Pi and received the expected `/status` response on the phone. Unauthorized-account behavior has only local policy test coverage; live group-disable settings have not been confirmed. See the [runbook](../operations.md#phase-2-telegram-prototype). Tasks 02.2–02.4 remain open. Phase 1 is complete: Herdr and a native app-server shared a Codex thread, and a real permission request was seen and canceled manually. Telegram approval delivery is still gated because the independent native observer did not receive the request event shown in the TUI. The owner currently uses Codex only; the second-provider milestone remains in the roadmap pending a later decision or controlled Phase 2 test. See [progress](../progress.md) for the live gate.
+
+Task 02.2 is in progress. A bridge-owned stdio Codex 0.172.0 connection received a genuine command approval with matching thread, turn and item IDs. It sent an exact-RPC-ID decline and observed `turn/completed`. The command field included the requested HEAD operation but was wrapped, so the proof did not require byte-for-byte command equality. A separate Telegram probe offers only **Decline once** for this fixed disposable request, binds callbacks to the allowed actor/chat and live RPC ID, expires them after 90 seconds and rejects replay. The owner tapped Decline once on the phone and reported "Codex turn completed after your decline." A follow-up disposable local run also matched the structured `item/completed` status `declined` for the same item ID. These are two controlled runs; the phone run predates native item-status checking. Approve-once and Herdr-session delivery remain disabled. See the [runbook](../operations.md#phase-2-telegram-prototype).
