@@ -71,4 +71,4 @@ SDK selection, second provider, native hooks/App Server compatibility and reliab
 
 ## Implementation status
 
-Not started.
+Planning opened 2026-11-29 at the owner's request. Tasks 02.1–02.4 remain open. Phase 1 is complete: Herdr and a native app-server shared a Codex thread, and a real permission request was seen and canceled manually. Telegram approval delivery is still gated because the independent native observer did not receive the request event shown in the TUI. The owner currently uses Codex only; the second-provider milestone remains in the roadmap pending a later decision or controlled Phase 2 test. See [progress](../progress.md) for the live gate.

@@ -4,7 +4,7 @@ DevHQ is a planned self-hosted AI development platform for an 8 GB Raspberry Pi.
 
 ## Setup today
 
-Open the repository root in your editor or coding agent. Read [AGENTS.md](AGENTS.md), [current progress](docs/progress.md) and the linked phase. This checkout currently contains planning documentation and has no application setup, dependency installation or service startup steps. After owner approval, use the [Phase 0 checklist](docs/phases/00-environment.md) to inventory the target Pi before choosing any setup commands. See [operations](docs/operations.md) for where to record the results.
+Open the repository root in your editor or coding agent. Read [AGENTS.md](AGENTS.md), [current progress](docs/progress.md) and the linked phase. This checkout contains planning documentation and the completed [Phase 0 environment inventory](docs/environment-inventory.md), with no application setup, dependency installation or service startup steps yet. Phase 1, the Herdr proof of concept, is next. See [operations](docs/operations.md) for operational evidence and remaining gaps.
 
 ## Coding agents
 

@@ -34,9 +34,9 @@ Follow [the phase security controls](../security.md#host-changes) and the mandat
 
 ## Implementation tasks
 
-- [ ] 00.1 Inventory host and binary versions
-- [ ] 00.2 Compare Herdr and agent contracts with installed versions
-- [ ] 00.3 Summarize services, security boundaries and blockers
+- [x] 00.1 Inventory host and binary versions
+- [x] 00.2 Compare Herdr and agent contracts with installed versions
+- [x] 00.3 Summarize services, security boundaries and blockers
 
 ## Relevant API contracts
 
@@ -68,4 +68,4 @@ Pi connectivity, install inventory, socket availability, existing runtime users 
 
 ## Implementation status
 
-Awaiting explicit owner approval. Inspection has not started.
+Complete, with explicit gaps documented in the [environment inventory](../environment-inventory.md). The owner authorized starting the first phase on 2026-11-29. Read-only inspection confirmed the target Pi, installed Herdr/Codex versions, matching live protocol and socket access. Container configuration, phone access and runtime approval behavior remain unverified; see the inventory for evidence and the supported Phase 1 path. Stopped at the Phase 0 milestone; Phase 1 has not started.
