@@ -36,7 +36,7 @@ Follow [the phase security controls](../security.md#execution-and-secrets) and t
 
 ## Implementation tasks
 
-- [ ] 03.1 Establish core services and PostgreSQL migrations
+- [x] 03.1 Establish core services and PostgreSQL migrations
 - [ ] 03.2 Add spaces and session/approval persistence
 - [ ] 03.3 Publish typed events and retry notification delivery
 - [ ] 03.4 Reconcile restarts and uncertain delivery
@@ -71,4 +71,6 @@ Database deployment and migration tool, event persistence approach and provider 
 
 ## Implementation status
 
-Started at the owner's request while Phase 2 remains incomplete. General approval delivery and downstream scheduling remain gated by the unfinished Phase 2 checks. A draft [project spaces migration](../../migrations/001_project_spaces.sql) and [test plan](03-persistence-test-plan.md) exist; no migration has run and all Phase 3 tasks remain open. The inspection shell has no PostgreSQL binaries and Docker access is denied. A disposable test database, verified driver and migration runner are needed for task 03.1.
+Current at the owner's request while Phase 2 remains incomplete. General Telegram approval delivery stays disabled; manual Codex access is the approval fallback. The pinned `pg` driver, core bootstrap, space service and versioned migration runner have been tested with a disposable ARM64 PostgreSQL 16.16 Docker container. Concurrent migration, checksum drift, idempotence and rollback checks passed, completing task 03.1.
+
+The remaining tasks have partial implementations: space, session and approval persistence; scoped decision authorization; typed notification publication and bounded retry; and conservative restart reconciliation. PostgreSQL tests cover transaction failures, decision races, notification claims and core restart. An opt-in Telegram notification worker is wired and tested with a mocked sender, but has not been exercised against Telegram. Runtime approval delivery remains disconnected, and live native-request restoration and delivery remain unverified. Actor provisioning, end-to-end channel and process restart verification, and provider reconciliation are still required. Do not enable approval delivery based on this implementation.

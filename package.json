@@ -8,10 +8,12 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "grammy": "1.48.0"
+    "grammy": "1.48.0",
+    "pg": "8.23.1"
   },
   "devDependencies": {
     "@types/node": "18.19.130",
+    "@types/pg": "8.23.1",
     "typescript": "5.9.3"
   }
 }

@@ -1,6 +1,6 @@
 # ADR 0005 — Early approval proof and promotion gates
 
-Status — Revised by owner: second-provider validation deferred
+Status — Revised by owner: approve-once and second-provider validation deferred
 
 ## Context
 
@@ -8,8 +8,8 @@ The brief schedules second-agent parallel validation in Phase 6 and separately r
 
 ## Decision
 
-The owner requests Codex only for now and defers the second-provider approval exercise until another provider is adopted. Phase 2 must demonstrate real, safe approval delivery for Codex. Before another provider is enabled, validate its genuine approval round trip and applicable workspace/concurrency behavior.
+The owner chose to defer the restricted worker and Telegram approve-once delivery and proceed using manual Codex access for approvals. Controlled decline and clarification probes remain available as tests, not general approval delivery. The second-provider approval exercise is deferred until another provider is adopted. Before enabling general Telegram approval delivery or another provider, validate the relevant safety boundary and genuine approval round trip.
 
 ## Consequences
 
-Phase 2 cannot close with a simulated request or manual fallback alone. A safe Codex delivery blocker must be surfaced before downstream scheduling begins. A second provider remains unsupported until its own proof is complete.
+Phase 2 remains incomplete; its unchecked work is deferred rather than represented as complete. Downstream work may proceed using manual approval where applicable, without depending on Telegram approve-once. General delivery and any second provider remain unsupported until their own proofs are complete.

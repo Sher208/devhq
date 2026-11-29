@@ -68,4 +68,4 @@ GitHub plan permissions, native dependencies and polling versus authenticated ev
 
 ## Implementation status
 
-Not started.
+Paused at the owner's request to complete Phase 3. Task 04.2 has a locally tested read-only GitHub issue listing adapter; it is not wired into an application or tested against GitHub. Tasks 04.1–04.3 remain open. Phase 3's durable space identity, migrations and recovery remain prerequisites for the Phase 4 acceptance gate. The checkout has no Git remote and GitHub CLI authentication failed; a disposable repository and Project and valid access are needed for live verification. No GitHub or Telegram configuration has been changed. General Telegram approval delivery remains disabled, with manual Codex approval as the fallback.

@@ -2,13 +2,15 @@
 
 [Progress](progress.md) identifies the current phase and owner approval status. Complete each phase’s acceptance checks before promoting dependent work.
 
-The owner requested starting Phase 3 before Phase 2 is complete. Phase 2's approval milestone remains open and continues to gate general approval delivery and scheduling.
+The owner deferred Phase 2's restricted worker and approve-once delivery and chose to continue with manual Codex approval. Phase 2 remains incomplete; general Telegram approval delivery stays disabled until its safety proof is complete.
+
+Phase 4 was started while Phase 3 was incomplete; the owner has since directed work back to Phase 3. Phase 4 remains paused and its prerequisite and milestone gate remain open.
 
 | Phase | Prerequisites | Milestone |
 | --- | --- | --- |
 | [0 — Environment inspection](phases/00-environment.md) | None. Explicit owner approval required. | Inventory the target Pi and identify supported integration contracts. |
 | [1 — Herdr proof of concept](phases/01-herdr-poc.md) | 0 | Run and observe one interactive Codex session through Herdr. |
-| [2 — Telegram runtime approvals](phases/02-telegram-approvals.md) | 1 | Prove genuine runtime approval round trips for Codex and one other supported agent. |
+| [2 — Telegram runtime approvals](phases/02-telegram-approvals.md) | 1 | Controlled Codex decline and clarification probes verified; approve-once and the restricted worker deferred. |
 | [3 — Core application and persistence](phases/03-core-persistence.md) | 2 | Make the core authoritative and recover approvals and notifications after restart. |
 | [4 — GitHub backlog](phases/04-github-backlog.md) | 3 | Manage issue intake and prioritization from the phone with GitHub authoritative. |
 | [5 — Scheduler and assignment approvals](phases/05-scheduler.md) | 2, 3, 4 | Select eligible issues and gate assignment and implementation. |
@@ -21,6 +23,6 @@ The owner requested starting Phase 3 before Phase 2 is complete. Phase 2's appro
 
 ## First milestone
 
-Phase 1 verifies controlled Codex runtime access through Herdr. Phase 2 must deliver a genuine Codex approval through Telegram, validate and deliver the owner’s decision to the originating session, observe the result and record the decision. The owner deferred second-provider approval and concurrency validation until another provider is adopted. See [ADR 0005](decisions/0005-approval-milestone.md).
+Phase 1 verifies controlled Codex runtime access through Herdr. The owner deferred Phase 2 approve-once delivery and the restricted worker; manual Codex access is the fallback. General Telegram approval delivery requires the deferred safety proof before it is enabled. The owner also deferred second-provider approval and concurrency validation until another provider is adopted. See [ADR 0005](decisions/0005-approval-milestone.md).
 
-Phase 3 promotes the prototype to durable, restart-safe state. Phase 4 enables mobile backlog management. Phase 5 may schedule work only after the approval milestone, persistence and backlog are verified. Phase 11 is deferred and requires a separate decision.
+Phase 3 promotes the prototype to durable, restart-safe state. Phase 4 enables mobile backlog management. Phase 5 may schedule work only after its applicable persistence, backlog and manual approval prerequisites are verified; deferred Telegram approval delivery is not available as an approval mechanism. Phase 11 is deferred and requires a separate decision.
