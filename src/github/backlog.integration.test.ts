@@ -21,8 +21,8 @@ test("backlog scopes access and persists priority success or uncertainty", { ski
     await pool.query("INSERT INTO space_actors (space_id,actor_id) VALUES ($1,'alice')", [space]);
     await pool.query("INSERT INTO github_repositories (id,space_id,owner,name) VALUES ($1,$2,'Owner','Repo')", [repo, space]);
     let calls = 0, fail = false;
-    const fields = { read: async () => ({ projectId: "project", priorityFieldId: "field", priorities: { P0: "zero", P1: "one", P2: "two", P3: "three" } }) } as unknown as GitHubProjectFields;
-    const items = { issueId: async () => "issue", add: async () => "item", setPriority: async () => { calls++; if (fail) throw new Error("lost"); }, readPriority: async () => "P1", find: async () => "item" } as unknown as GitHubProjectItems;
+    const fields = { read: async () => ({ projectId: "project", priorityFieldId: "field", priorities: { P0: "zero", P1: "one", P2: "two", P3: "three" } }), field: async () => ({ projectId: "project", fieldId: "category", dataType: "TEXT", options: {} }) } as unknown as GitHubProjectFields;
+    const items = { issueId: async () => "issue", add: async () => "item", setPriority: async () => { calls++; if (fail) throw new Error("lost"); }, readPriority: async () => "P1", find: async () => "item", writeField: async () => { calls++; if (fail) throw new Error("lost"); }, readField: async () => "Bug" } as unknown as GitHubProjectItems;
     const backlog = new GitHubBacklog(pool, { list: async () => ({ issues: [], nextPage: null }) } as unknown as GitHubIssues, fields, items);
     await backlog.configure(repo, "Owner", 4, "operator");
     await assert.rejects(backlog.list(space, repo, "bob"));
@@ -37,5 +37,18 @@ test("backlog scopes access and persists priority success or uncertainty", { ski
     await assert.rejects(backlog.setPriority(failed, space, repo, "alice", 2, "P1"), /reconciliation/);
     assert.equal((await pool.query("SELECT state FROM github_priority_intents WHERE id=$1", [failed])).rows[0].state, "uncertain");
     assert.equal(calls, 2);
+    fail = false;
+    const fieldId = randomUUID();
+    await backlog.setField(fieldId, space, repo, "alice", 1, "category", "Bug");
+    await backlog.setField(fieldId, space, repo, "alice", 1, "category", "Bug");
+    assert.equal(calls, 3);
+    await assert.rejects(backlog.setField(randomUUID(), space, repo, "bob", 1, "category", "Bug"));
+    fail = true;
+    const failedField = randomUUID();
+    await assert.rejects(backlog.setField(failedField, space, repo, "alice", 2, "category", "Bug"), /reconciliation/);
+    await assert.rejects(backlog.setField(failedField, space, repo, "alice", 2, "category", "Bug"), /reconciliation/);
+    await backlog.reconcileField(failedField, "not_applied", "verified GitHub value", "operator");
+    assert.equal((await pool.query("SELECT state FROM github_field_intents WHERE id=$1", [failedField])).rows[0].state, "not_applied");
+
   } finally { await pool.end(); await admin.query(`DROP SCHEMA ${schema} CASCADE`); await admin.end(); }
 });

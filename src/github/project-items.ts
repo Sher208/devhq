@@ -64,6 +64,19 @@ export class GitHubProjectItems {
     });
     if (identifier(object(object(result.updateProjectV2ItemFieldValue).projectV2Item).id) !== itemId) throw new Error("Unexpected GitHub Project item");
   }
+  async writeField(projectId: string, itemId: string, fieldId: string, value: { text: string } | { number: number } | { singleSelectOptionId: string }): Promise<void> {
+    const result = await this.graphql(`mutation($project:ID!,$item:ID!,$field:ID!,$value:ProjectV2FieldValue!){updateProjectV2ItemFieldValue(input:{projectId:$project,itemId:$item,fieldId:$field,value:$value}){projectV2Item{id}}}`, { project: identifier(projectId), item: identifier(itemId), field: identifier(fieldId), value });
+    if (identifier(object(object(result.updateProjectV2ItemFieldValue).projectV2Item).id) !== itemId) throw new Error("Unexpected GitHub Project item");
+  }
+  async readField(projectId: string, itemId: string, fieldName: string, type: "TEXT" | "NUMBER" | "SINGLE_SELECT"): Promise<string | number | null> {
+    const result = await this.graphql(`query($item:ID!,$name:String!){node(id:$item){... on ProjectV2Item{id project{id} fieldValueByName(name:$name){... on ProjectV2ItemFieldTextValue{text} ... on ProjectV2ItemFieldNumberValue{number} ... on ProjectV2ItemFieldSingleSelectValue{optionId}}}}}`, { item: identifier(itemId), name: fieldName });
+    const item = object(result.node);
+    if (identifier(item.id) !== itemId || identifier(object(item.project).id) !== identifier(projectId)) throw new Error("Unexpected GitHub Project item");
+    if (item.fieldValueByName === null) return null;
+    const value = object(item.fieldValueByName)[type === "TEXT" ? "text" : type === "NUMBER" ? "number" : "optionId"];
+    if (type === "NUMBER" ? typeof value !== "number" || !Number.isFinite(value) : typeof value !== "string") throw new Error("Invalid Project field value");
+    return value as string | number;
+  }
   async readMetadata(itemId: string, projectId: string): Promise<Record<string, string | number | null>> {
     const result = await this.graphql(`query($item:ID!){node(id:$item){... on ProjectV2Item{id project{id}
       category:fieldValueByName(name:"Category"){... on ProjectV2ItemFieldTextValue{text}}

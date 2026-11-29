@@ -32,3 +32,15 @@ test("task command forwards the seven-line draft and authenticated actor", async
   await bot.handleUpdate({ update_id: 1, message: { message_id: 9, date: 1, chat: { id: 34, type: "private", first_name: "Test" }, from: { id: 12, is_bot: false, first_name: "Test" }, text: "/task space repo\nTitle\nProblem\nRequirements\n\n\nAcceptance\nTests", entities: [{ type: "bot_command", offset: 0, length: 5 }] } });
   assert.deepEqual(received, { space: "space", repo: "repo", actor: "telegram:12", draft: { title: "Title", problem: "Problem", requirements: "Requirements", constraints: "", dependencies: "", acceptance: "Acceptance", tests: "Tests" } });
 });
+
+test("priority read uses the issue number and scoped actor", async () => {
+  const replies: string[] = [];
+  let input: unknown;
+  const backlog = { async priority(space: string, repo: string, actor: string, number: number) { input = { space, repo, actor, number }; return "P2"; } } as unknown as GitHubBacklog;
+  const bot = createTelegramBot("123:abc", { userIds: new Set([12]), chatIds: new Set([34]) }, instance => registerBacklogCommands(instance, {} as GitHubRepositories, backlog, {} as IssueCreationService));
+  bot.botInfo = { id: 123, is_bot: true, first_name: "Test", username: "test_bot" } as typeof bot.botInfo;
+  bot.api.config.use((async (_prev: unknown, _method: string, payload: { text: string }) => { replies.push(payload.text); return { ok: true, result: {} }; }) as unknown as Parameters<typeof bot.api.config.use>[0]);
+  await bot.handleUpdate({ update_id: 2, message: { message_id: 10, date: 1, chat: { id: 34, type: "private", first_name: "Test" }, from: { id: 12, is_bot: false, first_name: "Test" }, text: "/priority space repo 5", entities: [{ type: "bot_command", offset: 0, length: 9 }] } });
+  assert.deepEqual(input, { space: "space", repo: "repo", actor: "telegram:12", number: 5 });
+  assert.deepEqual(replies, ["Priority for #5: P2."]);
+});

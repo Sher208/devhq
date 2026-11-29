@@ -25,6 +25,48 @@ export class GitHubProjectFields {
     if (!token || /[\r\n]/.test(token)) throw new Error("Invalid GitHub credential");
   }
 
+  async field(owner: string, number: number, fieldName: string): Promise<{ projectId: string; fieldId: string; dataType: string; options: Record<string, string> }> {
+    if (!/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/.test(owner) || !Number.isSafeInteger(number) || number < 1 || !fieldName || fieldName.length > 100) throw new Error("Invalid Project reference");
+    let cursor: string | null = null, projectId: string | undefined, found: Record<string, unknown> | undefined;
+    const seen = new Set<string>();
+    for (let page = 0; page < 100; page++) {
+      const response = await this.request("https://api.github.com/graphql", { method: "POST", redirect: "error", headers: {
+        Accept: "application/vnd.github+json", Authorization: `Bearer ${this.token}`, "Content-Type": "application/json", "User-Agent": "DevHQ",
+      }, body: JSON.stringify({ query, variables: { owner, number, cursor } }) });
+      if (!response.ok) throw new Error("GitHub project lookup failed");
+      const result = record(await response.json());
+      if (result.errors !== undefined) throw new Error("GitHub project lookup failed");
+      const project = record(record(record(result.data).user).projectV2);
+      const currentId = id(project.id);
+      if (projectId && projectId !== currentId) throw new Error("GitHub project changed during lookup");
+      projectId = currentId;
+      const fields = record(project.fields);
+      if (!Array.isArray(fields.nodes)) throw new Error("Invalid GitHub project response");
+      for (const value of fields.nodes) {
+        const item = record(value);
+        if (item.name === fieldName) { if (found) throw new Error("Duplicate Project field"); found = item; }
+      }
+      const pageInfo = record(fields.pageInfo);
+      if (typeof pageInfo.hasNextPage !== "boolean") throw new Error("Invalid GitHub project response");
+      if (!pageInfo.hasNextPage) break;
+      cursor = id(pageInfo.endCursor);
+      if (seen.has(cursor)) throw new Error("GitHub pagination cycle");
+      seen.add(cursor);
+      if (page === 99) throw new Error("GitHub pagination limit reached");
+    }
+    if (!found || typeof found.dataType !== "string") throw new Error("Missing Project field");
+    const options: Record<string, string> = Object.create(null) as Record<string, string>;
+    if (found.dataType === "SINGLE_SELECT") {
+      if (!Array.isArray(found.options)) throw new Error("Invalid Project options");
+      for (const value of found.options) {
+        const option = record(value), name = option.name;
+        if (typeof name !== "string" || !name || Object.hasOwn(options, name)) throw new Error("Invalid Project options");
+        options[name] = id(option.id);
+      }
+    }
+    return { projectId: id(projectId), fieldId: id(found.id), dataType: found.dataType, options };
+  }
+
   async read(owner: string, number: number): Promise<ProjectFields> {
     if (!/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/.test(owner) || !Number.isSafeInteger(number) || number < 1) throw new Error("Invalid project reference");
     let cursor: string | null = null, projectId: string | undefined;

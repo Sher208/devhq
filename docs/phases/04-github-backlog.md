@@ -34,9 +34,9 @@ Follow [the phase security controls](../security.md#interfaces-and-network) and 
 
 ## Implementation tasks
 
-- [ ] 04.1 Register repositories and configure Projects fields/templates
-- [ ] 04.2 Implement GitHub issue create and state/priority sync
-- [ ] 04.3 Add Telegram creation, backlog browsing and prioritization
+- [x] 04.1 Register repositories and configure Projects fields/templates
+- [x] 04.2 Implement GitHub issue create and state/priority sync
+- [x] 04.3 Add Telegram creation, backlog browsing and prioritization
 
 ## Relevant API contracts
 
@@ -68,8 +68,10 @@ GitHub plan permissions, native dependencies and polling versus authenticated ev
 
 ## Implementation status
 
-The registered repository and Project mapping, issue create and dependency intents, Project priority operations, read-only status mapping and opt-in Telegram commands are implemented. The test Project has P0–P3 Priority, the required workflow Status options, and Category, Complexity, Agent preference, Execution mode and Backlog order fields. Todo maps to Backlog; existing Status option IDs were retained. The repository contains an issue form, but it has not been deployed to the separate test repository. Project metadata is exposed read-only alongside priority and status.
+**Milestone complete.** All three tasks and the phone acceptance check passed on the Pi. The owner created [issue 5](https://github.com/Sher208/testing-automation/issues/5) in Telegram with issue 1 as a dependency; GitHub confirmed the native dependency. The owner set P1 in Telegram and GitHub confirmed P1, then set P2 in GitHub and Telegram returned P2. Telegram also displayed issue 1 as the dependency. The owner confirmed the bot responds in the private chat.
 
-Live GitHub tests created synthetic [issue 1](https://github.com/Sher208/testing-automation/issues/1), [issue 2](https://github.com/Sher208/testing-automation/issues/2) and [issue 3](https://github.com/Sher208/testing-automation/issues/3). Issue 1's Project priority was set and read back as P2. Native dependencies were created and read. The first dependency create returned an unexpected response shape and was marked uncertain; a read of GitHub established the link and the disposable test record was reconciled. The adapter was corrected and verified on a subsequent link. Test issues and Project configuration are retained.
+The owner merged [PR #4](https://github.com/Sher208/testing-automation/pull/4). The issue form exists on `main` and its Git blob hash matches the local form. The test Project has P0–P3 Priority, the required workflow Status options, and Category, Complexity, Agent preference, Execution mode and Backlog order fields. Existing Status option IDs were retained; Todo maps to Backlog. Live tests also created issues 1–3, checked priority, status and category writes and native dependency links. The first dependency test produced an uncertain outcome due to a GitHub response shape; GitHub evidence confirmed the link, the test record was reconciled, and the adapter was corrected and reverified.
 
-Tasks 04.1–04.3 and the acceptance gate remain open: the issue form has not been installed in the empty test repository; metadata and status edits are not exposed through Telegram; two-way phone verification, restart and reconciliation experience need live proof. Native dependency creation is limited to issues in the selected repository, and ambiguous creates or updates require operator reconciliation. General Telegram approval delivery remains disabled.
+`DEVHQ_DISPOSABLE_DATABASE=yes DEVHQ_TEST_DATABASE_URL=<fresh disposable loopback database> npm test` passed all 57 tests on PostgreSQL 16.16; `npm run typecheck`, `git diff --check` and `git status --short` passed. No lint script exists. The temporary Telegram consumers and disposable containers `6d1ba0b40945` and `0d37cb597e46` were stopped; their temporary database data was removed. The test Project, issues and merged form remain in GitHub. No production database or service was changed.
+
+GitHub remains authoritative. Native dependency creation currently accepts references to issues in the selected repository; cross-repository native dependencies can be read but not created through this flow. Uncertain create, dependency and Project field results require trusted-operator reconciliation; see [operations](../operations.md). The Phase 2 restricted worker and general Telegram approval delivery remain deferred; manual Codex approval is the fallback. Phase 5 must respect those existing limitations.

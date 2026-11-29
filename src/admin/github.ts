@@ -27,6 +27,9 @@ async function main(): Promise<void> {
     } else if (action === "dependency-reconcile" && args.length === 3 && args[0] && args[1] && args[2]) {
       await core.issueIntents.reconcileDependency(args[0], Number(args[1]), args[2], operator);
       console.log("Dependency reconciliation recorded.");
+    } else if (action === "field-reconcile" && args.length === 3 && args[0] && (args[1] === "applied" || args[1] === "not_applied") && args[2] && core.backlog) {
+      await core.backlog.reconcileField(args[0], args[1], args[2], operator);
+      console.log("Project field reconciliation recorded.");
     } else if (action === "priority-reconcile" && args.length === 3 && args[0] && (args[1] === "applied" || args[1] === "not_applied") && args[2] && core.backlog) {
       await core.backlog.reconcilePriority(args[0], args[1], args[2], operator);
       console.log("Priority reconciliation recorded.");

@@ -4,7 +4,7 @@
 
 The owner deferred Phase 2's restricted worker and approve-once delivery and chose to continue with manual Codex approval. Phase 2 remains incomplete; general Telegram approval delivery stays disabled until its safety proof is complete.
 
-Phase 3 has reached its milestone with conservative fail-closed restart recovery. Phase 4 is current; Phase 2's deferred restricted worker and general approval delivery remain unavailable, and live provider restoration is not supported.
+Phases 3 and 4 have reached their milestones; Phase 5 is next and has not started. Phase 3 uses conservative fail-closed restart recovery; Phase 2's deferred restricted worker and general approval delivery remain unavailable, and live provider restoration is not supported.
 
 | Phase | Prerequisites | Milestone |
 | --- | --- | --- |

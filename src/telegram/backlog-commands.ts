@@ -42,6 +42,16 @@ export function registerBacklogCommands(bot: Bot, repositories: GitHubRepositori
       if (chunk) await ctx.reply(chunk);
     } catch { await ctx.reply("Backlog unavailable. Use /backlog SPACE_ID REPOSITORY_ID [PAGE]."); }
   });
+  bot.command("field", async ctx => {
+    const id = requestId(ctx, "field");
+    try {
+      const [space, repo, issue, key, ...parts] = String(ctx.match).trim().split(/\s+/);
+      if (!space || !repo || !issue || !key || !parts.length || !/^[1-9][0-9]*$/.test(issue)) throw new Error("Invalid arguments");
+      const value = parts.join(" ");
+      await backlog.setField(id, space, repo, actor(ctx), Number(issue), key, value);
+      await ctx.reply(`Updated ${clean(key)} for #${issue}.`);
+    } catch { await ctx.reply(`Field unavailable or change requires reconciliation. Request: ${id}. Use /field SPACE_ID REPOSITORY_ID ISSUE_NUMBER status|category|complexity|agent|mode|order VALUE.`); }
+  });
   bot.command("details", async ctx => {
     try {
       const [space, repo, issue, ...extra] = String(ctx.match).trim().split(/\s+/);

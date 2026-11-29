@@ -100,6 +100,70 @@ export class GitHubBacklog {
     }
   }
 
+  async setField(id: string, spaceId: string, repositoryId: string, actorId: string, number: number, key: string, input: string): Promise<void> {
+    const names: Record<string, { field: string; type: "TEXT" | "NUMBER" | "SINGLE_SELECT" }> = {
+      status: { field: "Status", type: "SINGLE_SELECT" }, category: { field: "Category", type: "TEXT" }, complexity: { field: "Complexity", type: "TEXT" },
+      agent: { field: "Agent preference", type: "TEXT" }, mode: { field: "Execution mode", type: "TEXT" }, order: { field: "Backlog order", type: "NUMBER" },
+    };
+    if (!Object.hasOwn(names, key) || !Number.isSafeInteger(number) || number < 1 || typeof input !== "string" || !input.trim() || input.length > 500 || /[\x00-\x1f]/.test(input)) throw new Error("Invalid Project field request");
+    const mapping = names[key]!;
+    const value = input.trim();
+    const target = await this.target(spaceId, repositoryId, actorId);
+    const field = await this.fields.field(target.project_owner, target.project_number, mapping.field);
+    if (field.dataType !== mapping.type) throw new Error("Unexpected Project field type");
+    let write: { text: string } | { number: number } | { singleSelectOptionId: string };
+    let expected: string | number;
+    if (mapping.type === "SINGLE_SELECT") {
+      const statusName = value === "Backlog" ? "Todo" : value === "In progress" ? "In Progress" : value;
+      if (!Object.hasOwn(field.options, statusName)) throw new Error("Unknown status");
+      expected = field.options[statusName]!; write = { singleSelectOptionId: expected };
+    } else if (mapping.type === "NUMBER") {
+      if (!/^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/.test(value) || !Number.isFinite(Number(value))) throw new Error("Invalid order");
+      expected = Number(value); write = { number: expected };
+    } else { expected = value; write = { text: value }; }
+    const issue = await this.items.issueId(target.owner, target.name, number);
+    const claim = await this.pool.query<{ state: string }>(`INSERT INTO github_field_intents (id,space_id,repository_id,actor_id,issue_number,field_name,value,state)
+      SELECT $1,$2,r.id,$4,$5,$6,$7,'claimed' FROM github_repositories r JOIN space_actors a ON a.space_id=r.space_id
+      WHERE r.id=$3 AND r.space_id=$2 AND a.actor_id=$4
+      ON CONFLICT (id) DO UPDATE SET id=github_field_intents.id
+      WHERE github_field_intents.space_id=EXCLUDED.space_id AND github_field_intents.repository_id=EXCLUDED.repository_id
+      AND github_field_intents.actor_id=EXCLUDED.actor_id AND github_field_intents.issue_number=EXCLUDED.issue_number
+      AND github_field_intents.field_name=EXCLUDED.field_name AND github_field_intents.value=EXCLUDED.value AND github_field_intents.state='applied'
+      RETURNING state`, [id, spaceId, repositoryId, actorId, number, key, value]);
+    if (!claim.rows[0]) throw new Error("Project field request requires reconciliation");
+    if (claim.rows[0].state === "applied") return;
+    try {
+      const item = await this.items.add(field.projectId, issue);
+      await this.items.writeField(field.projectId, item, field.fieldId, write);
+      if (await this.items.readField(field.projectId, item, mapping.field, mapping.type) !== expected) throw new Error("Project field differs after update");
+      const client = await this.pool.connect();
+      let active = false, discard = false;
+      try {
+        await client.query("BEGIN"); active = true;
+        const updated = await client.query("UPDATE github_field_intents SET state='applied' WHERE id=$1 AND state='claimed'", [id]);
+        if (updated.rowCount !== 1) throw new Error("Project field request state changed");
+        await client.query("INSERT INTO audit_events (id,space_id,event_type,correlation_id,payload) VALUES ($1,$2,'github.field_changed',$3,$4)", [randomUUID(), spaceId, id, { repositoryId, number, key, value, actorId }]);
+        await client.query("COMMIT"); active = false;
+      } catch (error) { if (active) { try { await client.query("ROLLBACK"); } catch { discard = true; } } throw error; }
+      finally { client.release(discard); }
+    } catch {
+      await this.pool.query("UPDATE github_field_intents SET state='uncertain' WHERE id=$1 AND state='claimed'", [id]).catch(() => undefined);
+      throw new Error("Project field change outcome requires reconciliation");
+    }
+  }
+  async reconcileField(id: string, outcome: "applied" | "not_applied", evidence: string, operatorId: string): Promise<void> {
+    if (!["applied", "not_applied"].includes(outcome) || !evidence?.trim() || evidence.length > 1000 || evidence.includes("\0") || !operatorId?.trim() || operatorId.length > 200 || operatorId.includes("\0")) throw new Error("Invalid reconciliation evidence");
+    const client = await this.pool.connect();
+    let active = false, discard = false;
+    try {
+      await client.query("BEGIN"); active = true;
+      const changed = await client.query<{ space_id: string }>("UPDATE github_field_intents SET state=$2 WHERE id=$1 AND state IN ('claimed','uncertain') RETURNING space_id", [id, outcome]);
+      if (!changed.rows[0]) throw new Error("Project field request is not unresolved");
+      await client.query("INSERT INTO audit_events (id,space_id,event_type,correlation_id,payload) VALUES ($1,$2,'github.field_reconciled',$3,$4)", [randomUUID(), changed.rows[0].space_id, id, { outcome, evidence, operatorId }]);
+      await client.query("COMMIT"); active = false;
+    } catch (error) { if (active) { try { await client.query("ROLLBACK"); } catch { discard = true; } } throw error; }
+    finally { client.release(discard); }
+  }
   /** Only a trusted operator with the exclusive core lease may reconcile an interrupted request. */
   async reconcilePriority(id: string, outcome: "applied" | "not_applied", evidence: string, operatorId: string): Promise<void> {
     if (!["applied", "not_applied"].includes(outcome) || !evidence?.trim() || evidence.length > 1000 || evidence.includes("\0") || !operatorId?.trim() || operatorId.length > 200 || operatorId.includes("\0")) throw new Error("Invalid reconciliation evidence");
