@@ -34,5 +34,9 @@ test("decisions enforce authorization, expiry, choices and one winner", { skip: 
     const rows = await pool.query("SELECT delivery_state FROM approval_decisions");
     assert.deepEqual(rows.rows, [{ delivery_state: "not_sent" }]);
     assert.equal((await pool.query("SELECT count(*)::int AS n FROM audit_events")).rows[0].n, 1);
+    await pool.query("UPDATE approval_decisions SET delivery_state='uncertain' WHERE request_id=$1", [request]);
+    await store.resolveUncertain(space, request, "owner", "invalidated");
+    await assert.rejects(store.resolveUncertain(space, request, "owner", "delivered"), /unavailable/);
+    assert.equal((await pool.query("SELECT delivery_state FROM approval_decisions")).rows[0].delivery_state, "invalidated");
   } finally { await pool.end(); await admin.query(`DROP SCHEMA ${schema} CASCADE`); await admin.end(); }
 });

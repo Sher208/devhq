@@ -4,6 +4,8 @@ import { loadTelegramConfig } from "./config.js";
 import { startCore } from "../core.js";
 import { runNotificationWorker } from "../notifications/worker.js";
 import { TelegramNotificationAdapter } from "./notification-adapter.js";
+import { registerCoreCommands } from "./core-commands.js";
+import { registerBacklogCommands } from "./backlog-commands.js";
 
 async function main(): Promise<void> {
   const config = loadTelegramConfig(process.env);
@@ -13,12 +15,19 @@ async function main(): Promise<void> {
   const workerAbort = new AbortController();
   try {
     await lock.writeFile(`${process.pid}\n`);
-    const bot = createTelegramBot(config.token, config.allowlist);
-    if (process.env.DEVHQ_NOTIFICATIONS_ENABLED === "true") {
+    if (process.env.DEVHQ_CORE_ENABLED === "true" || process.env.DEVHQ_NOTIFICATIONS_ENABLED === "true") {
       const databaseUrl = process.env.DEVHQ_DATABASE_URL;
       const migrationsDirectory = process.env.DEVHQ_MIGRATIONS_DIRECTORY;
-      if (!databaseUrl || !migrationsDirectory) throw new Error("Missing notification database configuration");
-      core = await startCore(databaseUrl, migrationsDirectory);
+      if (!databaseUrl || !migrationsDirectory) throw new Error("Missing core database configuration");
+      const githubToken = process.env.DEVHQ_GITHUB_ENABLED === "true" ? process.env.DEVHQ_GITHUB_TOKEN : undefined;
+      if (process.env.DEVHQ_GITHUB_ENABLED === "true" && !githubToken) throw new Error("Missing GitHub credential");
+      core = await startCore(databaseUrl, migrationsDirectory, githubToken);
+    }
+    const bot = createTelegramBot(config.token, config.allowlist, core ? (bot) => {
+      registerCoreCommands(bot, core!.scopedSpaces);
+      if (core!.backlog && core!.issueCreation) registerBacklogCommands(bot, core!.repositories, core!.backlog, core!.issueCreation);
+    } : undefined);
+    if (process.env.DEVHQ_NOTIFICATIONS_ENABLED === "true" && core) {
       const adapter = new TelegramNotificationAdapter((chatId, text) => bot.api.sendMessage(chatId, text), config.allowlist.chatIds);
       worker = runNotificationWorker(core.notifications, "telegram", adapter, workerAbort.signal);
     }

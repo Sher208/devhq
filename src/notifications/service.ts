@@ -70,4 +70,27 @@ export class NotificationService {
       [delivery.notificationId, delivery.channel, delivery.destination, delivery.attempt, state, delaySeconds]);
     if (result.rowCount !== 1) throw new Error("Delivery is no longer claimable");
   }
+
+  /** A trusted operator must verify the outcome before calling this method. */
+  async resolveUncertain(notificationId: string, channel: string, destination: string, operatorId: string, outcome: "delivered" | "not_delivered"): Promise<void> {
+    if (!operatorId.trim() || operatorId.length > 200 || operatorId.includes("\0") || !["delivered", "not_delivered"].includes(outcome)) throw new Error("Invalid reconciliation");
+    const client = await this.pool.connect();
+    let active = false, discard = false;
+    try {
+      await client.query("BEGIN"); active = true;
+      const result = await client.query<{ space_id: string }>(`UPDATE notification_deliveries d
+        SET state=CASE WHEN $4='delivered' THEN 'delivered' WHEN d.attempts >= 5 THEN 'failed' ELSE 'pending' END,
+            next_attempt_at=CASE WHEN $4='not_delivered' AND d.attempts < 5 THEN clock_timestamp() ELSE NULL END
+        FROM notifications n WHERE n.id=d.notification_id AND d.notification_id=$1 AND d.channel=$2 AND d.destination=$3 AND d.state='uncertain'
+        RETURNING n.space_id`, [notificationId, channel, destination, outcome]);
+      const row = result.rows[0];
+      if (!row) throw new Error("Delivery unavailable for reconciliation");
+      await client.query("INSERT INTO audit_events (id,space_id,event_type,correlation_id,payload) VALUES ($1,$2,'notification.reconciled',$3,$4)",
+        [randomUUID(), row.space_id, notificationId, { operatorId, outcome, channel }]);
+      await client.query("COMMIT"); active = false;
+    } catch (error) {
+      if (active) { try { await client.query("ROLLBACK"); } catch { discard = true; } }
+      throw error;
+    } finally { client.release(discard); }
+  }
 }

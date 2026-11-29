@@ -40,6 +40,12 @@ test("notification events and claims survive failures without repeating an actio
     await service.finish(retry, "uncertain");
     assert.equal(await service.claim("test"), null);
     assert.equal((await pool.query("SELECT count(*)::int AS n FROM audit_events")).rows[0].n, 1);
+    await service.resolveUncertain(id, "test", "user", "owner", "not_delivered");
+    await assert.rejects(service.resolveUncertain(id, "test", "user", "owner", "not_delivered"), /unavailable/);
+    const reconciled = await service.claim("test");
+    assert.ok(reconciled);
+    assert.equal(reconciled.attempt, 3);
+    await service.finish(reconciled, "delivered");
     await service.publish({ id: randomUUID(), type: "session.status_changed", spaceId: space, correlationId: correlation }, "sent once", "telegram", "42");
     const sent: string[] = [];
     const telegram = new TelegramNotificationAdapter(async (_id, text) => { sent.push(text); }, new Set([42]));

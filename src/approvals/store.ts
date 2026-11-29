@@ -46,4 +46,22 @@ export class ApprovalStore {
       throw error;
     } finally { client.release(discard); }
   }
+
+  /** Record verified manual evidence; this never sends or retries a decision. */
+  async resolveUncertain(spaceId: string, requestId: string, operatorId: string, outcome: "delivered" | "invalidated"): Promise<void> {
+    if (!operatorId.trim() || operatorId.length > 200 || operatorId.includes("\0") || !["delivered", "invalidated"].includes(outcome)) throw new Error("Invalid reconciliation");
+    const client = await this.pool.connect();
+    let active = false, discard = false;
+    try {
+      await client.query("BEGIN"); active = true;
+      const result = await client.query("UPDATE approval_decisions SET delivery_state=$3 WHERE space_id=$1 AND request_id=$2 AND delivery_state='uncertain' RETURNING request_id", [spaceId, requestId, outcome]);
+      if (result.rowCount !== 1) throw new Error("Decision unavailable for reconciliation");
+      await client.query("INSERT INTO audit_events (id,space_id,event_type,correlation_id,payload) VALUES ($1,$2,'approval.reconciled',$3,$4)",
+        [randomUUID(), spaceId, requestId, { operatorId, outcome }]);
+      await client.query("COMMIT"); active = false;
+    } catch (error) {
+      if (active) { try { await client.query("ROLLBACK"); } catch { discard = true; } }
+      throw error;
+    } finally { client.release(discard); }
+  }
 }

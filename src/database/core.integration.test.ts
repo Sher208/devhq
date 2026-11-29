@@ -17,9 +17,7 @@ test("core restart preserves spaces and invalidates unverified approvals", { ski
     const session = await core.sessions.register(space.id, "test", "session");
     await core.sessions.addRequest(space.id, session, "request", new Date(Date.now() + 60000), ["decline"]);
     const decisionRequest = await core.sessions.addRequest(space.id, session, "decision", new Date(Date.now() + 60000), ["decline"]);
-    const setup = new pg.Pool({ connectionString: url.toString() });
-    try { await setup.query("INSERT INTO space_actors (space_id,actor_id,can_decide) VALUES ($1,'owner',true)", [space.id]); }
-    finally { await setup.end(); }
+    await core.permissions.setDecisionAccess(space.id, "owner", true, "owner");
     await core.approvals.decide(space.id, decisionRequest, "owner", "decline");
     await core.close();
     core = await startCore(url.toString(), "migrations");

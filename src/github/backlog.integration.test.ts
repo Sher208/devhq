@@ -1,0 +1,41 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import pg from "pg";
+import { loadMigrations } from "../database/migrations.js";
+import { GitHubBacklog } from "./backlog.js";
+import type { GitHubIssues } from "./issues.js";
+import type { GitHubProjectFields } from "./project-fields.js";
+import type { GitHubProjectItems } from "./project-items.js";
+const connectionString = process.env.DEVHQ_TEST_DATABASE_URL;
+const enabled = process.env.DEVHQ_DISPOSABLE_DATABASE === "yes" && !!connectionString;
+test("backlog scopes access and persists priority success or uncertainty", { skip: !enabled }, async () => {
+  const admin = new pg.Pool({ connectionString });
+  const schema = `test_${randomUUID().replaceAll("-", "")}`;
+  await admin.query(`CREATE SCHEMA ${schema}`);
+  const pool = new pg.Pool({ connectionString, options: `-c search_path=${schema}` });
+  try {
+    for (const migration of await loadMigrations("migrations")) await pool.query(migration.sql);
+    const space = randomUUID(), repo = randomUUID();
+    await pool.query("INSERT INTO project_spaces (id,name) VALUES ($1,'test')", [space]);
+    await pool.query("INSERT INTO space_actors (space_id,actor_id) VALUES ($1,'alice')", [space]);
+    await pool.query("INSERT INTO github_repositories (id,space_id,owner,name) VALUES ($1,$2,'Owner','Repo')", [repo, space]);
+    let calls = 0, fail = false;
+    const fields = { read: async () => ({ projectId: "project", priorityFieldId: "field", priorities: { P0: "zero", P1: "one", P2: "two", P3: "three" } }) } as unknown as GitHubProjectFields;
+    const items = { issueId: async () => "issue", add: async () => "item", setPriority: async () => { calls++; if (fail) throw new Error("lost"); }, readPriority: async () => "P1", find: async () => "item" } as unknown as GitHubProjectItems;
+    const backlog = new GitHubBacklog(pool, { list: async () => ({ issues: [], nextPage: null }) } as unknown as GitHubIssues, fields, items);
+    await backlog.configure(repo, "Owner", 4, "operator");
+    await assert.rejects(backlog.list(space, repo, "bob"));
+    assert.equal(await backlog.priority(space, repo, "alice", 1), "P1");
+    const id = randomUUID();
+    await backlog.setPriority(id, space, repo, "alice", 1, "P1");
+    await backlog.setPriority(id, space, repo, "alice", 1, "P1");
+    assert.equal(calls, 1);
+    fail = true;
+    const failed = randomUUID();
+    await assert.rejects(backlog.setPriority(failed, space, repo, "alice", 2, "P1"), /reconciliation/);
+    await assert.rejects(backlog.setPriority(failed, space, repo, "alice", 2, "P1"), /reconciliation/);
+    assert.equal((await pool.query("SELECT state FROM github_priority_intents WHERE id=$1", [failed])).rows[0].state, "uncertain");
+    assert.equal(calls, 2);
+  } finally { await pool.end(); await admin.query(`DROP SCHEMA ${schema} CASCADE`); await admin.end(); }
+});

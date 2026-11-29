@@ -27,6 +27,7 @@ Load the [full requirements](docs/requirements.md) only for work requiring broad
 - Use versioned migrations, atomic state transitions and idempotent, reconcilable side effects. Use argument-based process invocation.
 - Run `git status --short` and `git diff --check`. For new Markdown files verify relative links and any changed phase checklist. Run applicable repository test, lint and type-check scripts once they exist. Record exact commands, outcomes and skips.
 - Add tests for implemented behavior, including failure paths where relevant. Document the execution host, required configuration, verification, troubleshooting and rollback.
+- Keep the test suite proportionate: add focused tests for meaningful behavior and risks, and avoid redundant tests or tests that merely repeat implementation details.
 
 ## Navigation and handoff
 

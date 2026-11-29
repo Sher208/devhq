@@ -37,9 +37,9 @@ Follow [the phase security controls](../security.md#execution-and-secrets) and t
 ## Implementation tasks
 
 - [x] 03.1 Establish core services and PostgreSQL migrations
-- [ ] 03.2 Add spaces and session/approval persistence
-- [ ] 03.3 Publish typed events and retry notification delivery
-- [ ] 03.4 Reconcile restarts and uncertain delivery
+- [x] 03.2 Add spaces and session/approval persistence
+- [x] 03.3 Publish typed events and retry notification delivery
+- [x] 03.4 Reconcile restarts and uncertain delivery
 
 ## Relevant API contracts
 
@@ -71,6 +71,10 @@ Database deployment and migration tool, event persistence approach and provider 
 
 ## Implementation status
 
-Current at the owner's request while Phase 2 remains incomplete. General Telegram approval delivery stays disabled; manual Codex access is the approval fallback. The pinned `pg` driver, core bootstrap, space service and versioned migration runner have been tested with a disposable ARM64 PostgreSQL 16.16 Docker container. Concurrent migration, checksum drift, idempotence and rollback checks passed, completing task 03.1.
+Phase 3's milestone is complete with the owner's existing Phase 2 deferral. General Telegram approval delivery stays disabled; manual Codex access is the approval fallback. The pinned `pg` driver, core bootstrap, space service and versioned migration runner have been tested with a disposable ARM64 PostgreSQL 16.16 Docker container. Concurrent migration, checksum drift, idempotence and rollback checks passed.
 
-The remaining tasks have partial implementations: space, session and approval persistence; scoped decision authorization; typed notification publication and bounded retry; and conservative restart reconciliation. PostgreSQL tests cover transaction failures, decision races, notification claims and core restart. An opt-in Telegram notification worker is wired and tested with a mocked sender, but has not been exercised against Telegram. Runtime approval delivery remains disconnected, and live native-request restoration and delivery remain unverified. Actor provisioning, end-to-end channel and process restart verification, and provider reconciliation are still required. Do not enable approval delivery based on this implementation.
+Space, session, capability, permission and approval decision persistence are implemented with scoped authorization, atomic transitions and audit, completing task 03.2. PostgreSQL tests cover persistence, decision races, permissions and failure paths. A read-only Telegram `/spaces` command uses the actor/chat allowlist and space membership; local operator commands administer permissions and record evidence-based reconciliation. These do not enable provider decision delivery.
+
+Typed event publication is idempotent; notification delivery has bounded retries for confirmed non-delivery and audited handling of uncertain outcomes. Tests cover independent fake and Telegram adapters, notification claims, and a forcibly interrupted core process. After restart, an operator-confirmed non-delivery was retried without repeating the persisted decision. Telegram accepted one controlled notification and the database recorded delivery; phone receipt was not independently confirmed.
+
+No provider adapter can presently prove request liveness after restart. Recovery therefore marks all previously active sessions unknown, pending requests stale and unsent decisions invalidated; interrupted sends become uncertain and require reconciliation. Restoration of live requests is unsupported, not verified. Runtime approval delivery remains disconnected. Verify provider reconciliation and complete the deferred Phase 2 safety proof before enabling that delivery or treating stored requests as live. These limits carry into downstream phases.
