@@ -1,6 +1,6 @@
 # ADR 0005 — Early approval proof and promotion gates
 
-Status — Proposed sequencing, pending owner approval
+Status — Revised by owner: second-provider validation deferred
 
 ## Context
 
@@ -8,8 +8,8 @@ The brief schedules second-agent parallel validation in Phase 6 and separately r
 
 ## Decision
 
-Proposed sequencing uses Phase 2 for a controlled second-agent approval exercise and Phase 6 for its full workspace/concurrency validation. Phase 2 must demonstrate real, safe approval delivery for Codex and one other supported agent.
+The owner requests Codex only for now and defers the second-provider approval exercise until another provider is adopted. Phase 2 must demonstrate real, safe approval delivery for Codex. Before another provider is enabled, validate its genuine approval round trip and applicable workspace/concurrency behavior.
 
 ## Consequences
 
-Phase 2 cannot close with a simulated request or manual fallback alone. A safe delivery blocker must be surfaced before downstream scheduling begins.
+Phase 2 cannot close with a simulated request or manual fallback alone. A safe Codex delivery blocker must be surfaced before downstream scheduling begins. A second provider remains unsupported until its own proof is complete.

@@ -21,6 +21,6 @@ The owner requested starting Phase 3 before Phase 2 is complete. Phase 2's appro
 
 ## First milestone
 
-Phase 1 verifies controlled Codex runtime access through Herdr. Phase 2 must deliver a genuine approval from Codex and a second supported agent through Telegram, validate and deliver the owner’s decision to the originating session, observe the result and record the decision. Phase 6 validates the second agent again in concurrent worktrees. See [ADR 0005](decisions/0005-approval-milestone.md) for this proposed sequencing.
+Phase 1 verifies controlled Codex runtime access through Herdr. Phase 2 must deliver a genuine Codex approval through Telegram, validate and deliver the owner’s decision to the originating session, observe the result and record the decision. The owner deferred second-provider approval and concurrency validation until another provider is adopted. See [ADR 0005](decisions/0005-approval-milestone.md).
 
 Phase 3 promotes the prototype to durable, restart-safe state. Phase 4 enables mobile backlog management. Phase 5 may schedule work only after the approval milestone, persistence and backlog are verified. Phase 11 is deferred and requires a separate decision.

@@ -20,7 +20,8 @@ test("typed answer binds actor, question and exact request and cannot replay", a
 test("expiry, invalidation during liveness check, and uncertain delivery fail closed", async () => {
   let now = 10;
   const state = new ClarificationState(() => now);
-  const register = () => state.register({ actor, identity, questionId: "q", expiresAt: 20 });
+  let rpcId = 7;
+  const register = () => state.register({ actor, identity: { ...identity, rpcId: rpcId++ }, questionId: "q", expiresAt: 20 });
   const base = { actor, text: "answer", isLive: () => true, deliver: async () => {} };
   const expired = register(); now = 20;
   assert.equal(await state.answer({ ...base, token: expired }), "rejected");
@@ -60,4 +61,26 @@ test("approval invalidated while checking liveness is not delivered", async () =
     deliver: async () => { delivered = true; } });
   assert.equal(result, "rejected");
   assert.equal(delivered, false);
+});
+
+
+test("duplicate clarification cannot mint a new token after uncertain delivery", async () => {
+  const state = new ClarificationState(() => 10);
+  const request = { actor, identity, questionId: "q", expiresAt: 20 };
+  const token = state.register(request);
+  assert.throws(() => state.register(request), /Duplicate native request/);
+  assert.equal(await state.answer({ token, actor, text: "answer", isLive: () => true,
+    deliver: async () => { throw new Error("transport failed"); } }), "uncertain");
+  assert.throws(() => state.register(request), /Duplicate native request/);
+});
+
+
+test("shared lock rejects a native request registered by another input route", async () => {
+  const { ApprovalState } = await import("./approval-state.js");
+  const { SessionLock } = await import("./session-lock.js");
+  const lock = new SessionLock();
+  const approvals = new ApprovalState(() => 10, lock);
+  const clarifications = new ClarificationState(() => 10, lock);
+  approvals.register({ actor, identity, expiresAt: 20, choices: ["decline"] });
+  assert.throws(() => clarifications.register({ actor, identity, questionId: "q", expiresAt: 20 }), /Duplicate native request/);
 });

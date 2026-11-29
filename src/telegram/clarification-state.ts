@@ -24,6 +24,8 @@ export class ClarificationState {
         !questionId || !Number.isFinite(expiresAt) || expiresAt <= this.now()) {
       throw new Error("Invalid clarification request");
     }
+    // One shared connection-scoped lock owns registration across input routes.
+    this.lock.register(input.identity);
     const token = randomBytes(18).toString("base64url");
     this.#requests.set(token, { actor: { ...actor }, identity: { ...identity }, questionId, expiresAt, state: "pending" });
     return token;

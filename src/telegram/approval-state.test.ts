@@ -39,7 +39,7 @@ test("actor, choice, expiry, termination and restart reject callbacks", async ()
   assert.equal(await state.decide(base), "rejected");
   assert.equal(called, false);
 
-  const next = state.register({ identity, actor, expiresAt: 300, choices: ["decline"] });
+  const next = state.register({ identity: { ...identity, rpcId: 8 }, actor, expiresAt: 300, choices: ["decline"] });
   state.invalidateThread(identity.threadId);
   assert.equal(await state.decide({ ...base, token: next }), "rejected");
   assert.equal(await new ApprovalState(() => 100).decide(base), "rejected");
@@ -81,4 +81,14 @@ test("two requests in one thread cannot deliver concurrently", async () => {
   release();
   assert.equal(await first, "delivered");
   assert.equal(await state.decide({ ...args, token: secondToken }), "delivered");
+});
+
+
+test("duplicate native approval cannot mint a new token, including after delivery", async () => {
+  const state = new ApprovalState(() => 100);
+  const request = { identity, actor, expiresAt: 200, choices: ["decline"] as const };
+  const token = state.register(request);
+  assert.throws(() => state.register(request), /Duplicate native request/);
+  assert.equal(await state.decide({ token, actor, choice: "decline", isLive: () => true, deliver: async () => {} }), "delivered");
+  assert.throws(() => state.register(request), /Duplicate native request/);
 });

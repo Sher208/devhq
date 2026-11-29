@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# -lt 2 || $# -gt 3 || ! $1 =~ ^[1-9][0-9]*$ || ! $2 =~ ^[1-9][0-9]*$ || ( $# -eq 3 && $3 != probe ) ]]; then
-  echo "Usage: bash scripts/telegram_smoke.sh USER_ID CHAT_ID [probe]" >&2
+if [[ $# -lt 2 || $# -gt 3 || ! $1 =~ ^[1-9][0-9]*$ || ! $2 =~ ^[1-9][0-9]*$ || ( $# -eq 3 && $3 != probe && $3 != clarify ) ]]; then
+  echo "Usage: bash scripts/telegram_smoke.sh USER_ID CHAT_ID [probe|clarify]" >&2
   exit 2
 fi
 
@@ -25,14 +25,19 @@ export DEVHQ_TELEGRAM_LOCK_PATH="$state_dir/telegram-consumer.lock"
 npm run build
 entry="dist/telegram/main.js"
 instruction="Send /status in its private chat."
-if [[ ${3:-} == probe ]]; then
+if [[ ${3:-} == probe || ${3:-} == clarify ]]; then
   export DEVHQ_CODEX_BIN="${HOME}/.nvm/versions/node/v24.22.3/bin/codex"
   if [[ ! -x $DEVHQ_CODEX_BIN ]]; then
     echo "Pinned Codex 0.172.0 executable is missing." >&2
     exit 1
   fi
-  entry="dist/telegram/codex-probe.js"
-  instruction="Send /probe in its private chat, then tap Decline once."
+  if [[ ${3:-} == clarify ]]; then
+    entry="dist/telegram/clarification-probe.js"
+    instruction="Send /clarify in its private chat and reply to the question."
+  else
+    entry="dist/telegram/codex-probe.js"
+    instruction="Send /probe in its private chat, then tap Decline once."
+  fi
 fi
 read -r -s -p "Paste the BotFather token, then press Enter (input hidden): " DEVHQ_TELEGRAM_BOT_TOKEN
 echo

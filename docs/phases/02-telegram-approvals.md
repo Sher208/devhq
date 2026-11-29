@@ -2,7 +2,7 @@
 
 ## Objective
 
-Prove genuine runtime approval round trips for Codex and one other supported agent.
+Prove a genuine runtime approval round trip for Codex. The owner deferred the second-provider exercise until they use another provider.
 
 ## Scope
 
@@ -39,7 +39,7 @@ Follow [the phase security controls](../security.md#runtime-approvals) and the m
 - [x] 02.1 Select bot SDK and implement allowlisted long polling
 - [ ] 02.2 Integrate genuine Codex requests and decision delivery
 - [ ] 02.3 Add clarification routing and replay/expiry checks
-- [ ] 02.4 Repeat the controlled approval flow with a second ARM64-supported provider
+- [ ] 02.4 Deferred by owner: repeat the controlled approval flow when a second ARM64-supported provider is adopted. This is no longer a Phase 2 closure gate.
 
 ## Relevant API contracts
 
@@ -55,11 +55,11 @@ Test expired/duplicate/unauthorized callbacks, changed prompts, session terminat
 
 ## Acceptance criteria
 
-Both agents produce genuine approvals delivered to Telegram. An owner decision reaches the correct live request, an outcome is observed and the decision is recorded.
+Codex produces a genuine approval delivered to Telegram. An owner decision reaches the correct live request, an outcome is observed and the decision is recorded.
 
 ## Verification steps
 
-Use two sandboxed test sessions, confirm request details on phone and correlate each callback with one observed outcome. Confirm unsupported cases use manual access.
+Use sandboxed Codex test sessions, confirm request details on phone and correlate each callback with one observed outcome. Confirm unsupported cases use manual access.
 
 ## Rollback considerations
 
@@ -71,9 +71,11 @@ SDK selection, second provider, native hooks/App Server compatibility and reliab
 
 ## Implementation status
 
-Task 02.3 has started with a standalone, in-memory single-question clarification state component. Local tests cover actor binding, expiry, replay, invalidation and uncertain delivery. An injectable session lock now permits approval and clarification state to serialize together; callers must supply the same instance. It is not connected to Telegram or Codex. Multi-question and secret handling, integration of the shared lock, and a live clarification round trip remain open.
+The in-memory approval and clarification components reject duplicate registration of the same native request identity, including after delivery or uncertainty. A shared connection-scoped lock enforces this across both components when injected into both. Tombstones are in memory and grow for the lifetime of the connection; bounded retention and restart reconciliation remain open before general use. A controlled clarification router binds replies to actor and message and refuses secrets, multiple questions and unrecognized questions or options. It accepts only a fixed synthetic probe question and choices and is connected to a separate controlled bot probe. A local native Codex request/answer/resolution/completion round trip passed. The owner also confirmed the phone probe reported `Clarification sent; Codex turn status: completed.` after their reply; this correlates a Telegram answer with the live request and turn completion.
 
-Task 02.1 has a grammY 1.48.0 TypeScript prototype with outbound long polling, strict private user and chat allowlists, and an exclusive local consumer lock. Only `/start` and `/status` are active; callback queries receive an unavailable response. Local policy tests and type checking pass. The owner created `@trash_devhq_bot`, verified the numeric allowlist IDs without sharing the token, ran the consumer on the Pi and received the expected `/status` response on the phone. Unauthorized-account behavior has only local policy test coverage; live group-disable settings have not been confirmed. See the [runbook](../operations.md#phase-2-telegram-prototype). Tasks 02.2–02.4 remain open. Phase 1 is complete: Herdr and a native app-server shared a Codex thread, and a real permission request was seen and canceled manually. Telegram approval delivery is still gated because the independent native observer did not receive the request event shown in the TUI. The owner currently uses Codex only; the second-provider milestone remains in the roadmap pending a later decision or controlled Phase 2 test. See [progress](../progress.md) for the live gate.
+Task 02.3 has started with a standalone, in-memory single-question clarification state component. Local tests cover actor binding, expiry, replay, invalidation and uncertain delivery. An injectable session lock now permits approval and clarification state to serialize together; callers must supply the same instance. The separate controlled probe connects it to Telegram and Codex; general routing remains disabled. Multi-question and secret handling beyond fail-closed refusal, use of the shared lock in a combined bot, and general live clarification routing remain open.
+
+Task 02.1 has a grammY 1.48.0 TypeScript prototype with outbound long polling, strict private user and chat allowlists, and an exclusive local consumer lock. Only `/start` and `/status` are active; callback queries receive an unavailable response. Local policy tests and type checking pass. The owner created `@trash_devhq_bot`, verified the numeric allowlist IDs without sharing the token, ran the consumer on the Pi and received the expected `/status` response on the phone. Unauthorized-account behavior has only local policy test coverage; live group-disable settings have not been confirmed. See the [runbook](../operations.md#phase-2-telegram-prototype). Tasks 02.2–02.3 remain open; task 02.4 is deferred. Phase 1 is complete: Herdr and a native app-server shared a Codex thread, and a real permission request was seen and canceled manually. Telegram approval delivery is still gated because the independent native observer did not receive the request event shown in the TUI. The owner deferred the second-provider exercise until they use another provider. See [progress](../progress.md) for the live gate.
 
 Task 02.2 is in progress. A bridge-owned stdio Codex 0.172.0 connection received a genuine command approval with matching thread, turn and item IDs. It sent an exact-RPC-ID decline and observed `turn/completed`. The command field included the requested HEAD operation but was wrapped, so the proof did not require byte-for-byte command equality. A separate Telegram probe offers only **Decline once** for this fixed disposable request, binds callbacks to the allowed actor/chat and live RPC ID, expires them after 90 seconds and rejects replay. The owner tapped Decline once on the phone and reported "Codex turn completed after your decline." A follow-up disposable local run also matched the structured `item/completed` status `declined` for the same item ID. These are two controlled runs; the phone run predates native item-status checking. Approve-once and Herdr-session delivery remain disabled. See the [runbook](../operations.md#phase-2-telegram-prototype).
 

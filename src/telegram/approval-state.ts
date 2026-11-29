@@ -54,6 +54,8 @@ export class ApprovalState {
           !["accept", "decline", "cancel"].includes(choice))) {
       throw new Error("Invalid approval request");
     }
+    // One shared connection-scoped lock owns registration across input routes.
+    this.#lock.register(input.identity);
     const token = randomBytes(18).toString("base64url");
     this.#pending.set(token, {
       identity: { ...input.identity },
