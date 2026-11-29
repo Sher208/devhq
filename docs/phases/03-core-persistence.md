@@ -71,4 +71,4 @@ Database deployment and migration tool, event persistence approach and provider 
 
 ## Implementation status
 
-Not started.
+Started at the owner's request while Phase 2 remains incomplete. General approval delivery and downstream scheduling remain gated by the unfinished Phase 2 checks. A draft [project spaces migration](../../migrations/001_project_spaces.sql) and [test plan](03-persistence-test-plan.md) exist; no migration has run and all Phase 3 tasks remain open. The inspection shell has no PostgreSQL binaries and Docker access is denied. A disposable test database, verified driver and migration runner are needed for task 03.1.

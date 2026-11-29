@@ -17,17 +17,15 @@ Load the [full requirements](docs/requirements.md) only for work requiring broad
 - Keep a modular Node.js/TypeScript backend with shared application services. Telegram, Fastify and n8n call those services.
 - GitHub owns issues, project requirements, code and pull requests. PostgreSQL owns operational state. Every task and execution belongs to a project space.
 - Prefer Herdr for interactive sessions, reuse supported functionality and model provider capabilities explicitly. Confirm installed versions and ARM64 support before integration.
-- Treat runtime approvals as decisions for one live request. Validate actor, session, choices, scope and expiry, serialize delivery, reject replay and fail closed. See [security](docs/security.md#runtime-approvals).
 - Keep agents restricted and non-root. Worktrees isolate changes. Process and filesystem controls enforce access. Keep deployment and publishing credentials and the Docker socket out of agent environments.
 - Keep Herdr local, control endpoints private and merges human-controlled. Validate input and redact sensitive output.
-- Inspect existing infrastructure read-only first. Explicit authorization is required for privileged changes, configuration overwrite, data deletion, service removal or production changes.
 
 ## Coding and verification
 
 - Add modules when their phase needs them. Reuse existing code and prefer typed, validated boundaries. Avoid speculative services and dependencies.
 - Verify external API and CLI contracts against official documentation and installed versions before use. Record unsupported capabilities and assumptions.
 - Use versioned migrations, atomic state transitions and idempotent, reconcilable side effects. Use argument-based process invocation.
-- Run `git status --short` and `git diff --check`. For new Markdown files verify relative links and any changed phase checklist. Follow the phase's verification steps and run applicable repository test, lint and type-check scripts once they exist. Record exact commands, outcomes and skips.
+- Run `git status --short` and `git diff --check`. For new Markdown files verify relative links and any changed phase checklist. Run applicable repository test, lint and type-check scripts once they exist. Record exact commands, outcomes and skips.
 - Add tests for implemented behavior, including failure paths where relevant. Document the execution host, required configuration, verification, troubleshooting and rollback.
 
 ## Navigation and handoff

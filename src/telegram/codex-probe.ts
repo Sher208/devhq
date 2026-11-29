@@ -183,6 +183,7 @@ async function main(): Promise<void> {
         choice: "decline",
         isLive: (identity) => active === session &&
           session.threadId === identity.threadId && session.turnId === identity.turnId &&
+          session.approvalItemId === identity.itemId &&
           session.rpc.hasOpenRequest(identity.rpcId),
         deliver: async (identity) => {
           if (!(await session.rpc.answer(identity.rpcId, { decision: "decline" }))) {

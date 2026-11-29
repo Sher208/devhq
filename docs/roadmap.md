@@ -2,6 +2,8 @@
 
 [Progress](progress.md) identifies the current phase and owner approval status. Complete each phase’s acceptance checks before promoting dependent work.
 
+The owner requested starting Phase 3 before Phase 2 is complete. Phase 2's approval milestone remains open and continues to gate general approval delivery and scheduling.
+
 | Phase | Prerequisites | Milestone |
 | --- | --- | --- |
 | [0 — Environment inspection](phases/00-environment.md) | None. Explicit owner approval required. | Inventory the target Pi and identify supported integration contracts. |

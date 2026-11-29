@@ -18,7 +18,7 @@ export class CodexJsonRpc {
     reject: (error: Error) => void;
     timer: NodeJS.Timeout;
   }>();
-  readonly #serverRequests = new Set<number | string>();
+  readonly #serverRequests = new Map<number | string, string | undefined>();
   #nextId = 1;
   #closed = false;
   onServerRequest?: (request: ServerRequest) => void;
@@ -88,7 +88,7 @@ export class CodexJsonRpc {
     const id = message.id;
     if ((typeof id === "number" || typeof id === "string") && typeof message.method === "string") {
       const params = object(message.params) ?? {};
-      this.#serverRequests.add(id);
+      this.#serverRequests.set(id, typeof params.threadId === "string" ? params.threadId : undefined);
       this.onServerRequest?.({ id, method: message.method, params });
       return;
     }
@@ -106,7 +106,8 @@ export class CodexJsonRpc {
       const params = object(message.params) ?? {};
       if (message.method === "serverRequest/resolved") {
         const requestId = params.requestId;
-        if (typeof requestId === "number" || typeof requestId === "string") {
+        if ((typeof requestId === "number" || typeof requestId === "string") &&
+            this.#serverRequests.get(requestId) === params.threadId) {
           this.#serverRequests.delete(requestId);
         }
       }

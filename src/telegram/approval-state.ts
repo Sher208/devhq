@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { SessionLock } from "./session-lock.js";
 
 export type ApprovalChoice = "accept" | "decline" | "cancel";
 export type ApprovalIdentity = {
@@ -26,11 +27,12 @@ type Pending = {
 export class ApprovalState {
   readonly #pending = new Map<string, Pending>();
   readonly #outcomes: ApprovalOutcome[] = [];
-  readonly #activeThreads = new Set<string>();
+  readonly #lock: SessionLock;
   readonly #now: () => number;
 
-  constructor(now: () => number = Date.now) {
+  constructor(now: () => number = Date.now, lock = new SessionLock()) {
     this.#now = now;
+    this.#lock = lock;
   }
 
   get outcomes(): readonly ApprovalOutcome[] {
@@ -74,16 +76,16 @@ export class ApprovalState {
     if (!request || request.state !== "pending" ||
         request.actor.userId !== input.actor.userId ||
         request.actor.chatId !== input.actor.chatId ||
-        !request.choices.has(input.choice) || this.#now() >= request.expiresAt ||
-        this.#activeThreads.has(request.identity.threadId)) {
+        !request.choices.has(input.choice) || this.#now() >= request.expiresAt) {
       return "rejected";
     }
 
+    if (!this.#lock.acquire(request.identity.threadId)) return "rejected";
+
     // Claim synchronously before an asynchronous liveness check or delivery.
     request.state = "delivering";
-    this.#activeThreads.add(request.identity.threadId);
     try {
-      if (!(await input.isLive(request.identity)) || this.#now() >= request.expiresAt) {
+      if (!(await input.isLive(request.identity)) || request.state !== "delivering" || this.#now() >= request.expiresAt) {
         request.state = "uncertain";
         return "rejected";
       }
@@ -107,13 +109,13 @@ export class ApprovalState {
       });
       return "uncertain";
     } finally {
-      this.#activeThreads.delete(request.identity.threadId);
+      this.#lock.release(request.identity.threadId);
     }
   }
 
   invalidateThread(threadId: string): void {
     for (const request of this.#pending.values()) {
-      if (request.identity.threadId === threadId && request.state === "pending") {
+      if (request.identity.threadId === threadId && (request.state === "pending" || request.state === "delivering")) {
         request.state = "uncertain";
       }
     }
